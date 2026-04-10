@@ -118,7 +118,7 @@ function ChapterCard({ chapter }: { chapter: typeof bookletChapters[0] }) {
               className="!w-16 !h-16 !rounded-2xl !flex !items-center !justify-center !text-3xl"
               style={{ backgroundColor: `${chapter.color}15` }}
             >
-              <span style={{ filter: 'drop-shadow(0 0 8px ' + chapter.color + '40)' }}>{chapter.features?.[0]?.icon || chapter.steps?.[0]?.icon || chapter.examples?.[0]?.icon || "📋"}</span>
+              <span style={{ filter: 'drop-shadow(0 0 8px ' + chapter.color + '40)' }}>{chapter.features?.[0]?.icon || chapter.steps?.[0]?.icon || "📋"}</span>
             </div>
           </div>
           <div className="!h-1 !w-24 !rounded-full" style={{ backgroundColor: chapter.color }} />
