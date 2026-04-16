@@ -1,47 +1,72 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "motion/react";
+import { getPreloadManager, PreloadProgress } from "@/lib/PreloadManager";
 
 interface PreloaderProps {
   onComplete: () => void;
+  totalFrames?: number;
+  fileExtension?: "png" | "webp";
 }
 
-export default function Preloader({ onComplete }: PreloaderProps) {
-  const [progress, setProgress] = useState(0);
+export default function Preloader({
+  onComplete,
+  totalFrames = 192,
+  fileExtension = "webp"
+}: PreloaderProps) {
+  const [progress, setProgress] = useState<PreloadProgress>({
+    loaded: 0, total: totalFrames, bytesLoaded: 0, bytesTotal: 0, percentage: 0
+  });
   const [isVisible, setIsVisible] = useState(true);
-  const [loadingText, setLoadingText] = useState("Memuat");
+  const [loadingPhase, setLoadingPhase] = useState("Memuat");
+  const onCompleteRef = useRef(onComplete);
+
+  useEffect(() => { onCompleteRef.current = onComplete; }, [onComplete]);
 
   useEffect(() => {
-    const interval = setInterval(() => {
-      setProgress((prev) => {
-        if (prev >= 100) {
-          clearInterval(interval);
-          return 100;
-        }
-        return prev + Math.random() * 12 + 3;
-      });
-    }, 80);
+    const manager = getPreloadManager({ totalFrames, fileExtension, concurrency: 10 });
 
-    return () => clearInterval(interval);
-  }, []);
+    const unsubscribe = manager.onProgress((prog) => {
+      setProgress(prog);
+    });
 
-  useEffect(() => {
-    const texts = ["Memuat", "Menginisialisasi AI", "Menyiapkan Data", "Hampir selesai"];
-    const interval = setInterval(() => {
-      setLoadingText(texts[Math.floor(Math.random() * texts.length)]);
-    }, 500);
-    return () => clearInterval(interval);
-  }, []);
-
-  useEffect(() => {
-    if (progress >= 100) {
-      setTimeout(() => {
+    manager.preloadAll()
+      .then(() => {
+        setProgress(prev => ({ ...prev, percentage: 100 }));
+        setTimeout(() => {
+          setIsVisible(false);
+          setTimeout(() => onCompleteRef.current(), 600);
+        }, 400);
+      })
+      .catch((error) => {
+        console.error('Preload failed:', error);
         setIsVisible(false);
-        setTimeout(onComplete, 600);
-      }, 400);
-    }
-  }, [progress, onComplete]);
+        setTimeout(() => onCompleteRef.current(), 600);
+      });
+
+    return () => unsubscribe();
+  }, [totalFrames, fileExtension]);
+
+  useEffect(() => {
+    const phases = [
+      { threshold: 0, text: "Memuat" },
+      { threshold: 10, text: "Mengunduh gambar" },
+      { threshold: 40, text: "Memproses frame" },
+      { threshold: 70, text: "Hampir selesai" },
+      { threshold: 95, text: "Menyelesaikan" }
+    ];
+    const currentPhase = [...phases].reverse().find(p => progress.percentage >= p.threshold);
+    if (currentPhase) setLoadingPhase(currentPhase.text);
+  }, [progress.percentage]);
+
+  const formatBytes = (bytes: number): string => {
+    if (bytes === 0) return "0 B";
+    const k = 1024;
+    const sizes = ["B", "KB", "MB", "GB"];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + " " + sizes[i];
+  };
 
   return (
     <AnimatePresence>
@@ -76,7 +101,7 @@ export default function Preloader({ onComplete }: PreloaderProps) {
               <motion.div
                 className="preloader-progress"
                 initial={{ width: 0 }}
-                animate={{ width: `${Math.min(progress, 100)}%` }}
+                animate={{ width: `${progress.percentage}%` }}
                 transition={{ duration: 0.2, ease: "easeOut" }}
               />
             </motion.div>
@@ -87,11 +112,22 @@ export default function Preloader({ onComplete }: PreloaderProps) {
               animate={{ opacity: 1 }}
               transition={{ delay: 0.4 }}
             >
-              <span className="preloader-text">{loadingText}...</span>
+              <span className="preloader-text">{loadingPhase}... {progress.loaded}/{progress.total}</span>
               <span className="preloader-text font-bold text-[var(--accent)]">
-                {Math.round(Math.min(progress, 100))}%
+                {progress.percentage}%
               </span>
             </motion.div>
+
+            {progress.bytesTotal > 0 && (
+              <motion.div
+                className="text-xs text-[var(--text-dim)]"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 0.7 }}
+                transition={{ delay: 0.5 }}
+              >
+                {formatBytes(progress.bytesLoaded)} / {formatBytes(progress.bytesTotal)}
+              </motion.div>
+            )}
           </motion.div>
 
           <motion.div

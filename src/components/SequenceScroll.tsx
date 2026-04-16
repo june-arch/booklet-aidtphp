@@ -2,20 +2,23 @@
 
 import { useRef, useEffect, useState, useCallback } from "react";
 import { useScroll, useTransform, motion, useSpring } from "motion/react";
+import { getPreloadManager } from "@/lib/PreloadManager";
 
 interface SequenceScrollProps {
   totalFrames?: number;
   backgroundColor?: string;
+  fileExtension?: "png" | "webp";
 }
 
 export default function SequenceScroll({
   totalFrames = 192,
   backgroundColor = "#0a0a0a",
+  fileExtension = "webp"
 }: SequenceScrollProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [isLoaded, setIsLoaded] = useState(false);
   const imageCache = useRef<Map<number, HTMLImageElement>>(new Map());
+  const [isReady, setIsReady] = useState(false);
 
   const { scrollYProgress } = useScroll({
     target: containerRef,
@@ -28,33 +31,27 @@ export default function SequenceScroll({
     restDelta: 0.001,
   });
 
+  // Initialize from PreloadManager cache
   useEffect(() => {
-    const loadImages = async () => {
-      let loadedCount = 0;
+    const manager = getPreloadManager({ totalFrames, fileExtension, concurrency: 10 });
 
-      for (let i = 1; i <= totalFrames; i++) {
-        const img = new Image();
-        const frameNumber = String(i).padStart(3, "0");
-        img.src = `/sequence/ezgif-frame-${frameNumber}.png`;
-        img.onload = () => {
-          imageCache.current.set(i - 1, img);
-          loadedCount++;
-          if (loadedCount === totalFrames) {
-            setIsLoaded(true);
-          }
-        };
-        img.onerror = () => {
-          loadedCount++;
-          if (loadedCount === totalFrames) {
-            setIsLoaded(true);
-          }
-        };
+    if (manager.isReady()) {
+      imageCache.current = manager.getCache() as Map<number, HTMLImageElement>;
+      setIsReady(true);
+      return;
+    }
+
+    const unsubscribe = manager.onProgress((progress) => {
+      if (progress.percentage >= 100) {
+        imageCache.current = manager.getCache() as Map<number, HTMLImageElement>;
+        setIsReady(true);
       }
-    };
+    });
 
-    loadImages();
-  }, [totalFrames]);
+    return () => unsubscribe();
+  }, [totalFrames, fileExtension]);
 
+  // Canvas rendering
   useEffect(() => {
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
@@ -128,16 +125,6 @@ export default function SequenceScroll({
           className="sequence-canvas"
           style={{ backgroundColor }}
         />
-        {!isLoaded && (
-          <div className="absolute inset-0 flex items-center justify-center">
-            <div className="flex flex-col items-center gap-4">
-              <div className="w-12 h-12 border-2 border-[var(--accent)] border-t-transparent rounded-full animate-spin" />
-              <p className="text-sm text-[var(--text-muted)] tracking-widest uppercase">
-                Loading Transformation
-              </p>
-            </div>
-          </div>
-        )}
       </div>
 
       <motion.div

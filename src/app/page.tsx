@@ -26,7 +26,7 @@ export default function Home() {
 
   return (
     <LenisProvider>
-      {isLoading && <Preloader onComplete={() => setIsLoading(false)} />}
+      {isLoading && <Preloader onComplete={() => setIsLoading(false)} fileExtension="webp" />}
 
       <main
         className={`transition-opacity duration-700 ${
@@ -35,7 +35,7 @@ export default function Home() {
       >
         <Navbar />
 
-        <SequenceScroll totalFrames={192} backgroundColor="#0a0a0a" />
+        <SequenceScroll totalFrames={192} backgroundColor="#0a0a0a" fileExtension="webp" />
 
         <div className="relative z-10 bg-[var(--background)]">
           <AboutSection />
