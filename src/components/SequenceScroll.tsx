@@ -209,7 +209,7 @@ export default function SequenceScroll({
         className="overlay-text center"
         style={{
           opacity: useTransform(smoothProgress, [0.85, 0.95], [0, 1]),
-          pointerEvents: "auto",
+          pointerEvents: "none",
         }}
       >
         <motion.div
@@ -229,7 +229,7 @@ export default function SequenceScroll({
             <br />
             asisten AI internal DTPHP
           </p>
-          <div className="mt-10">
+          <div className="mt-10" style={{ pointerEvents: "auto" }}>
             <MagneticButton />
           </div>
         </motion.div>
